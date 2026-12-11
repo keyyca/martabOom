@@ -1,0 +1,171 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MartabOom - Halaman Kasir</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap hero-in">
+    <a class="tautan" href="index.html">Halaman Pemesanan</a>
+
+    <div class="hero-label">
+      <span class="hero-dot"></span>
+      MartabOom • ORDER MANAGEMENT
+    </div>
+
+    <h1 id="namaUsaha">MartabOom</h1>
+    <p>Kelola pesanan MartabOom secara langsung</p>
+  </div>
+</header>
+
+<main class="wrap kasir-main">
+
+  <section class="kasir-summary">
+    <div>
+      <span class="eyebrow">RINGKASAN HARI INI</span>
+      <h2>Dashboard Pesanan</h2>
+      <p class="section-desc">
+        Pantau dan selesaikan pesanan pelanggan MartabOom.
+      </p>
+    </div>
+
+    <div class="summary-card">
+      <span class="summary-icon">▤</span>
+
+      <div>
+        <span class="summary-label">Menunggu diproses</span>
+        <strong id="jml">0</strong>
+      </div>
+
+      <span class="summary-caption">Pesanan aktif</span>
+    </div>
+  </section>
+
+  <section class="order-section">
+    <div class="order-heading">
+      <div>
+        <span class="eyebrow">AKTIVITAS TOKO</span>
+        <h2>Daftar Pesanan</h2>
+      </div>
+
+      <span class="live-indicator">
+        <span></span> Live update
+      </span>
+    </div>
+
+    <div id="daftar">
+      <p class="kosong">Belum ada pesanan.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer id="footer">MartabOom &middot; Kesya Putri Cahyaningtyas (43050250015)</footer>
+
+<script type="module">
+import { NAMA_USAHA, firebaseConfig } from "./config.js";
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, onSnapshot, query, orderBy, doc, updateDoc }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const koleksi = collection(db, "pesanan");
+
+document.getElementById("namaUsaha").textContent = NAMA_USAHA;
+document.getElementById("footer").textContent = NAMA_USAHA + " · Kasir · Kesya Putri Cahyaningtyas (43050250015)";
+document.title = NAMA_USAHA + " - Kasir";
+
+const rupiah = n => "Rp" + (n || 0).toLocaleString("id-ID");
+const box = document.getElementById("daftar");
+const jml = document.getElementById("jml");
+
+box.addEventListener("click", async e => {
+  const b = e.target.closest("button[data-id]");
+  if (!b) return;
+
+  await updateDoc(doc(db, "pesanan", b.dataset.id), {
+    status: "selesai"
+  });
+});
+
+const jamFormat = t => {
+  if (!t || !t.toDate) return "";
+
+  return t.toDate().toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+};
+
+const q = query(koleksi, orderBy("waktu", "desc"));
+
+onSnapshot(q, snap => {
+  if (snap.empty) {
+    box.innerHTML = '<p class="kosong">Belum ada pesanan.</p>';
+    jml.textContent = "0";
+    return;
+  }
+
+  let belum = 0;
+  box.innerHTML = "";
+
+  snap.forEach(d => {
+    const o = d.data();
+    const selesai = o.status === "selesai";
+
+    if (!selesai) belum++;
+
+    const items = Array.isArray(o.items) ? o.items : [];
+
+    const baris = items.map(it =>
+      `<li>
+        <span>${it.menu} <small>x${it.jumlah}</small></span>
+        <span>${rupiah(it.subtotal)}</span>
+      </li>`
+    ).join("");
+
+    box.innerHTML += `
+      <div class="pesanan ${selesai ? "selesai" : ""}">
+        <div class="atas">
+          <div>
+            <div class="pemesan">${o.nama_pemesan || "-"}</div>
+            <div class="waktu">Meja: ${o.nomor_meja || "-"}</div>
+            <div class="waktu">
+              ${jamFormat(o.waktu)}${selesai ? " · selesai" : ""}
+            </div>
+          </div>
+
+          ${selesai ? "" : `<button class="btn-selesai" data-id="${d.id}">Selesai</button>`}
+        </div>
+
+        <ul>${baris}</ul>
+
+        ${o.catatan ? `
+          <div class="catatan-pesanan">
+            <strong>Catatan:</strong> ${o.catatan}
+          </div>
+        ` : ""}
+
+        <div class="total-row">
+          <span>Total</span>
+          <b>${rupiah(o.total)}</b>
+        </div>
+      </div>`;
+  });
+
+  jml.textContent = belum;
+});
+</script>
+
+</body>
+</html>s
